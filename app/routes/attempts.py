@@ -16,3 +16,8 @@ def start_attempt() -> tuple[Response, int]:
 def submit_attempt(attempt_id: int) -> Response:
     data = SubmitAnswers.model_validate(request.get_json(silent=True))
     return jsonify(service.submit_attempt(attempt_id, data))
+
+
+@attempts.get("/<int:attempt_id>")
+def get_attempt(attempt_id: int) -> Response:
+    return jsonify(service.get_attempt(attempt_id))

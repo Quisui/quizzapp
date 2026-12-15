@@ -71,6 +71,7 @@ class Attempt(Base):
     score: Mapped[float | None]
     started_at: Mapped[datetime] = mapped_column(default=lambda: datetime.now(UTC))
     completed_at: Mapped[datetime | None]
+    notification: Mapped["Notification | None"] = relationship(uselist=False)
     answers: Mapped[list["Answer"]] = relationship(cascade="all, delete-orphan")
 
 
@@ -81,3 +82,14 @@ class Answer(Base):
     attempt_id: Mapped[int] = mapped_column(ForeignKey("attempt.id"))
     question_id: Mapped[int] = mapped_column(ForeignKey("question.id"))
     option_id: Mapped[int] = mapped_column(ForeignKey("option.id"))
+
+
+class Notification(Base):
+    __tablename__ = "notification"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    attempt_id: Mapped[int] = mapped_column(ForeignKey("attempt.id"), unique=True)
+    status: Mapped[str] = mapped_column(default="pending")
+    retries: Mapped[int] = mapped_column(default=0)
+    error: Mapped[str | None]
+    sent_at: Mapped[datetime | None]

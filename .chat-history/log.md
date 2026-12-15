@@ -197,3 +197,45 @@
 - user_prompt: "Do a case for that using haiku and then start with ac-3"
 - assistant_response_summary: "Created branch test/ac-5-submit-after-400. Haiku subagent asked: add test_submit_after_rejected_submit to tests/test_attempts.py only (400 foreign option, attempt still in_progress with 0 Answer rows, then valid submit 200 correct 5, then 409), verify with .venv/bin tools, no commit. Haiku did: added it at tests/test_attempts.py:248-286; reported pytest 12 passed, ruff/format/mypy clean; changed only that file. Claude reviewed and ran make check: 31 passed. Test passes without red because it guards behaviour already built in AC-5. Committed, pushed, opened PR; merge to master awaits user permission. Then starting AC-3."
 - files_affected: "tests/test_attempts.py (Haiku)"
+
+---
+- timestamp: "2026-12-15T17:52:31Z"
+- user_prompt: "Continue with ac-3"
+- assistant_response_summary: "PR #2 https://github.com/Quisui/quizzapp/pull/2 (test/ac-5-submit-after-400) pushed and open, waiting for merge permission. Created feat/ac-3-notifications from master. Codex AC-3 red phase asked: tests only in tests/test_notifications.py with RecordingEmail(MockEmailService) fake, wait via executor.shutdown(wait=True): email success (sent, retries 0, body has name/email/quiz title/5/5/completed_at), failure (200, failed, retries 3, 3 calls), EMAIL_FAIL=1, one Notification per submit, requeue pending on startup with second app, GET /attempts/<id> detail before/after submit. Running."
+- files_affected: "none yet (Codex pending)"
+
+---
+- timestamp: "2026-12-15T17:54:06Z"
+- user_prompt: "Yes you can merge pr #2 to master is okay"
+- assistant_response_summary: "Merged PR #2 into master (merge commit 189de0f). Codex AC-3 red phase did: tests/test_notifications.py (241 lines) with RecordingEmail(MockEmailService) fake, executor.shutdown wait helper, 6 tests: success, failure, EMAIL_FAIL env, one notification per submit, startup requeue via second app, GET /attempts/<id> before/after. Claude reran red: ModuleNotFoundError: No module named 'app.email'. Started Codex green phase, asked: Notification model, app/email.py MockEmailService, app/services/notifications.py dispatch/send_notification (MAX_TRIES 3, no sleep)/requeue_pending, pending Notification in same commit as submit then dispatch after commit, results helper shared with get_attempt detail, GET /attempts/<id> route, create_app wires email_service, executor, requeue."
+- files_affected: "tests/test_notifications.py (Codex)"
+
+---
+- timestamp: "2026-12-15T17:54:35Z"
+- user_prompt: "make sure as wel lto use ponytail to verify the code int his run"
+- assistant_response_summary: "Acknowledged: after Codex AC-3 green phase finishes, run ponytail-review (over-engineering review) on the AC-3 diff, together with diff review and make check, before pausing for user review. Codex still running."
+- files_affected: "none"
+
+---
+- timestamp: "2026-12-15T17:56:07Z"
+- user_prompt: "(continuation) AC-3 green finished + ponytail review; then user: do the ponytail changes"
+- assistant_response_summary: "Codex AC-3 green did: Notification model + Attempt.notification, app/email.py MockEmailService (EMAIL_FAIL=1 raises), app/services/notifications.py dispatch/send_notification (MAX_TRIES 3)/requeue_pending, submit saves pending Notification in same commit then dispatches, _results_payload + get_attempt, GET /attempts/<id>, create_app wires email_service/executor/requeue; ruff reordered test imports. Claude ran make check: 36 passed. ponytail-review findings: delete Database subclass (tests should import select), delete try/except around dispatch, shrink LocalProxy cast, shrink next() option search to db.session.get; net -18 lines. User approved. Codex asked to apply exactly those 4 changes (test edit: db.select -> sqlalchemy select in test_attempts.py and test_notifications.py). Running."
+- files_affected: "app/__init__.py, app/models.py, app/email.py, app/services/notifications.py, app/services/attempts.py, app/routes/attempts.py, tests/test_notifications.py (Codex)"
+
+---
+- timestamp: "2026-12-15T17:56:41Z"
+- user_prompt: "Did ac-3 worked? can i test now? ?"
+- assistant_response_summary: "Answered: AC-3 green before ponytail changes (make check 36 passed); Codex still applying ponytail simplifications (Database subclass still present), so user should wait for that run, then test with flask seed + flask run and EMAIL_FAIL=1 for failure path. Gave commands."
+- files_affected: "none"
+
+---
+- timestamp: "2026-12-15T17:57:33Z"
+- user_prompt: "(continuation) ponytail rework finished"
+- assistant_response_summary: "Codex applied the 4 ponytail changes: db = SQLAlchemy(model_class=Base) again, tests import select from sqlalchemy, dispatch called directly with current_app._get_current_object() and type: ignore, db.session.get for selected option. Claude ran make check: ruff ok, format ok, mypy ok, 36 passed. Re-seeded dev DB; smoke: EMAIL_FAIL=0 submit 200 then notification sent/retries 0; EMAIL_FAIL=1 submit 200 then failed/retries 3/error stored. Committed AC-3 on feat/ac-3-notifications, rebased on origin/master, pushed, opened PR; merge awaits user permission."
+- files_affected: "app/models.py, app/services/attempts.py, tests/test_attempts.py, tests/test_notifications.py (Codex); instance/quizapp.db (gitignored, re-seeded)"
+
+---
+- timestamp: "2026-12-15T17:58:25Z"
+- user_prompt: "(continuation) publishing AC-3"
+- assistant_response_summary: "Rebase of feat/ac-3-notifications onto origin/master conflicted on .chat-history/log.md (both sides appended); resolved by keeping master entries then AC-3 entries. Force-push of the rebased branch was denied by the permission classifier, so aborted the rebase and merged origin/master into the branch instead (no history rewrite), with the same log resolution. Ran make check, pushed normally, opened PR."
+- files_affected: ".chat-history/log.md"

@@ -4,6 +4,7 @@ from typing import cast
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
+from sqlalchemy import select
 
 from app.models import Answer, Attempt, Quiz, db
 
@@ -28,7 +29,7 @@ def quizzes(app: Flask) -> list[QuizData]:
     result = app.test_cli_runner().invoke(args=["seed"])
     assert result.exit_code == 0, result.output
     with app.app_context():
-        records = db.session.scalars(db.select(Quiz).order_by(Quiz.id)).all()
+        records = db.session.scalars(select(Quiz).order_by(Quiz.id)).all()
         snapshots: list[QuizData] = []
         for quiz in records:
             questions: list[QuestionData] = []
@@ -240,7 +241,7 @@ def test_second_submit_conflict(
         assert attempt is not None
         assert attempt.correct_count == 5
         answers = db.session.scalars(
-            db.select(Answer).where(Answer.attempt_id == attempt_id)
+            select(Answer).where(Answer.attempt_id == attempt_id)
         ).all()
         assert len(answers) == 5
 
