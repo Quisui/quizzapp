@@ -25,7 +25,7 @@ Build a Flask REST API where users take quizzes on AI development concepts, trac
 | D13 | Double submit | A conditional `UPDATE attempt SET status='completed' WHERE id=? AND status='in_progress'`; 0 rows updated means 409. A rejected (400) submit rolls back, so the attempt can still be submitted. | A status check alone lets two concurrent submits both succeed. |
 | D14 | Notification per attempt | 0..1, created at submit. An in-progress attempt has none. | The email needs the score and `completed_at`; a notification created earlier would be requeued before the attempt is finished. |
 | D15 | Models base | Models subclass a `DeclarativeBase` passed as `SQLAlchemy(model_class=Base)`, not `db.Model`. | `db.Model` fails strict mypy (`Class cannot subclass "Model" (has type "Any")`). |
-| D16 | Email validation | Pydantic `EmailStr` (`email-validator`), lowercased in full; duplicate email returns 409. | `EmailStr` only lowercases the domain. |
+| D16 | Email validation | Pydantic `EmailStr` (`email-validator`), lowercased in full; duplicate email returns 409. Duplicates rely on the unique constraint mapped to 409 in the error handler. | `EmailStr` only lowercases the domain. |
 
 ## ER diagram
 

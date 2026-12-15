@@ -257,3 +257,51 @@
 - user_prompt: "Finally after that as well complete the readme add how to install and run, one example per endpoint, my design decision, trade-offs what i left out on purpose and why, include the ER diagram and the plan.md updated to match the final models, add a mermaid sequence. Are the acs left complete? can i check them now?"
 - assistant_response_summary: "Read 'after that' as applying the ponytail fixes. Codex AC-7 rework did: user_stats reuses user_history + statistics.mean, simpler completed_at/score (app/services/users.py only); make check 44 passed. Codex AC-4/8 rework did: moved quizzes/user_id/attempt_id fixtures and QuizData into tests/conftest.py, removed re-imports (tests/conftest.py, tests/test_attempts.py, tests/test_retake.py); make check 48 passed. Claude wrote README.md (install, run, check, endpoint table, real example per endpoint captured from a seeded temp DB, ER diagram, submit+email mermaid sequenceDiagram, layout, design decisions, trade-offs, left out on purpose) and updated PLAN.md (D4 exact messages, D7 executor shutdown, D9 average, new D10-D16, process section) on docs/readme worktree; ER diagram already matched app/models.py. Committed the three branches, pushed, opened PRs; merges await user permission."
 - files_affected: "README.md, PLAN.md (Claude); app/services/users.py, app/routes/users.py, tests/test_history.py (Codex AC-7); tests/conftest.py, tests/test_attempts.py, tests/test_retake.py, tests/test_scoring.py (Codex AC-4/8)"
+
+---
+- timestamp: "2026-12-15T18:07:07Z"
+- user_prompt: "Is ac--7 and ac-4 and ac-8 completed? show me te tests for retake and stats"
+- assistant_response_summary: "Opened PR #4 (feat/ac-7-history), PR #5 (test/ac-4-ac-8), PR #6 (docs/readme). Merged all three into a throwaway detached worktree from origin/master: no conflicts, make check 55 passed; removed that worktree. Answered: all ACs 1-8 complete pending merges. Showed tests/test_retake.py test_retake_preserves_previous_attempt and tests/test_history.py stats tests (completed only 70.0, empty/in-progress -> 0/None, mean rounded 66.66, unknown user 404). Noted 66.665 rounds to 66.66 due to float representation. Merges await user permission."
+- files_affected: "none"
+
+---
+- timestamp: "2026-12-15T18:07:56Z"
+- user_prompt: "/verify-change verify all decisions, lite mode using codex too"
+- assistant_response_summary: "verify-change lite (Tiny + python-flask-review), runner codex. Built read-only scratch worktree: origin/master + PRs #4, #5, #6 merged (ed352d2); proof by Claude: make check 55 passed, flask routes lists 9 API routes. senior-qa-sdet conventions file missing (Unverified). Wrote brief: verify PLAN.md Q1, Q2, D1-D16 HELD/BROKEN with path:line, map AC-1..AC-8 to impl+test, check README claims, lenses ponytail/thermo-nuclear/comment-sicko/blast-radius/prove-it-works/mattpocock spec/python-flask-review, prior ponytail items P1-P6. Codex asked: read-only review, output contract only. Running with 12-minute timer."
+- files_affected: "none"
+
+---
+- timestamp: "2026-12-15T18:09:01Z"
+- user_prompt: "you can merge them to master"
+- assistant_response_summary: "Merged PR #4 (2d0ee24), PR #5 (a67d453), PR #6 (c70cab2) into master. Local pull was blocked by uncommitted .chat-history/log.md; saved it, reset, fast-forwarded to c70cab2, restored it (local was a superset of the committed log). make check on master: 55 passed. Codex verify-change lite still running; its findings may lead to a follow-up PR."
+- files_affected: "none (log only)"
+
+---
+- timestamp: "2026-12-15T18:09:19Z"
+- user_prompt: "(continuation) verify-change lite report"
+- assistant_response_summary: "Codex lite review returned fix-first. Codex did: P1-P6 ponytail items DONE; Q1, Q2, D1-D7, D9-D15 HELD with path:line; D8 PARTIAL (order only provable for later ACs); D16 PARTIAL; AC-1..AC-8 all mapped to impl and tests; no files changed. Claude confirmed by reading lines: F1 app/services/users.py:13-17 check-then-insert, concurrent duplicate email (and quiz title, app/services/quizzes.py create_quiz) hits unique constraint -> 500 not 409 (documented in README trade-offs, contradicts D16); F2 tests/conftest.py:15-24 app fixture returns app without shutting down its executor. Proposed root fix: map sqlalchemy IntegrityError to 409 with rollback in the single error handler, drop check-then-insert; fixture yield + executor.shutdown. Removed scratch worktree and stopped timer. Waiting for user choice."
+- files_affected: "none"
+
+---
+- timestamp: "2026-12-15T18:11:04Z"
+- user_prompt: "Fix the suggested changes, use ponytial make sure it doesnt break existing behaviour"
+- assistant_response_summary: "Created branch fix/unique-conflict from master. Codex asked: F1 red test tests/test_errors.py (route raising IntegrityError expects 409 + next POST /users 201 proves rollback), then map IntegrityError -> rollback + 409 'Resource already exists' in the single error handler and delete check-then-insert in users.create_user and quizzes.create_quiz, existing duplicate tests unchanged; F2 conftest app fixture yields and shuts down executor; README trade-off and PLAN D16 updated. Then ponytail review + make check by Claude. Running."
+- files_affected: "none yet (Codex pending)"
+
+---
+- timestamp: "2026-12-15T18:12:30Z"
+- user_prompt: "(continuation) F1/F2 fix finished"
+- assistant_response_summary: "Codex did: red 'assert 500 == 409' in tests/test_errors.py; IntegrityError -> db.session.rollback() + 409 'Resource already exists' in app/__init__.py handler; deleted check-then-insert in users.create_user and quizzes.create_quiz (unused Conflict imports removed); conftest app fixture yields and shuts down executor; README trade-off and PLAN D16 updated. Claude ran make check: 56 passed; existing duplicate tests 3 passed unchanged. Ponytail/review: conftest create_all redundant (create_app already does it); fake-route test does not prove rollback (manual IntegrityError leaves session clean) -> replace with real duplicate POST then fresh POST 201; README bullet style. Codex asked to apply those 3 follow-ups."
+- files_affected: "app/__init__.py, app/services/users.py, app/services/quizzes.py, tests/conftest.py, tests/test_errors.py, README.md, PLAN.md (Codex)"
+
+---
+- timestamp: "2026-12-15T18:13:03Z"
+- user_prompt: "After fix you can merge"
+- assistant_response_summary: "User granted permission to merge fix/unique-conflict into master once the Codex follow-ups pass make check. Waiting for Codex to finish; then make check, commit, push, PR, merge."
+- files_affected: "none"
+
+---
+- timestamp: "2026-12-15T18:13:37Z"
+- user_prompt: "(continuation) follow-ups finished, merge"
+- assistant_response_summary: "Codex follow-ups did: tests/test_errors.py now posts a real duplicate (201, 409 'Resource already exists', fresh 201); conftest app fixture drops redundant create_all; README bullet styled. Claude mutation test: removing db.session.rollback() still passed, because flask_sqlalchemy removes the session on app-context teardown (extension.py:318 teardown_appcontext). Claude deleted the redundant rollback line from app/__init__.py (ponytail). make check 56 passed. Committed on fix/unique-conflict, pushed, opened PR, merged into master with user's prior permission."
+- files_affected: "app/__init__.py (Claude); app/services/users.py, app/services/quizzes.py, tests/conftest.py, tests/test_errors.py, README.md, PLAN.md (Codex)"

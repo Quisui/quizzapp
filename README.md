@@ -380,7 +380,7 @@ The full list with reasons is in [PLAN.md](PLAN.md#decisions). The main ones:
 - **In-process thread pool instead of a queue.** No broker to run. If the process dies mid-send, the notification stays `pending` and is sent again on the next startup, so a user can get the same email twice.
 - **Retries without backoff.** 3 immediate tries recover from a flaky call but not from a provider outage. It also keeps sleeps out of the tests.
 - **SQLite and `create_all()` instead of migrations.** Zero setup; a schema change on an existing database needs the file deleted and re-seeded.
-- **Check-then-insert for unique titles and emails.** Two identical requests at the same moment can hit the unique constraint and get a 500 instead of a 409.
+- **Unique constraints for titles and emails.** Duplicates return 409, even for concurrent requests.
 - **Datetimes are stored as naive UTC**, because SQLite drops the timezone. Responses are ISO strings without an offset.
 - **`DeclarativeBase` instead of `db.Model`**, because `db.Model` fails strict mypy. `Model.query` is not available; use `db.session`.
 

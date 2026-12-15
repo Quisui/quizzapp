@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -12,16 +13,17 @@ from app.models import Quiz, db
 
 
 @pytest.fixture
-def app(tmp_path: Path) -> Flask:
+def app(tmp_path: Path) -> Iterator[Flask]:
     app = create_app(
         {
             "TESTING": True,
             "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path}/test.db",
         }
     )
-    with app.app_context():
-        db.create_all()
-    return app
+    try:
+        yield app
+    finally:
+        app.extensions["executor"].shutdown(wait=True)
 
 
 @pytest.fixture
