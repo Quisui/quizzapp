@@ -34,7 +34,8 @@ Rules:
 - No network calls and no sleeps in tests.
 - Comments only to explain a non-obvious why. Code must be self-explanatory.
 - Run `make check` before saying anything is done.
-- Never commit or push.
+- Commit or push only when the user asks. The default branch is `master` (there is no `main`).
+- Always ask the user's permission before merging anything into `master`.
 
 ## Codex
 
