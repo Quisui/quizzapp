@@ -5,6 +5,7 @@ from pathlib import Path
 import click
 from flask import Flask, Response, jsonify
 from pydantic import ValidationError
+from sqlalchemy.exc import IntegrityError
 from werkzeug.exceptions import HTTPException
 
 from app.email import MockEmailService
@@ -40,6 +41,8 @@ def create_app(test_config: dict[str, object] | None = None) -> Flask:
 
     @app.errorhandler(Exception)
     def handle_error(error: Exception) -> tuple[Response, int]:
+        if isinstance(error, IntegrityError):
+            return jsonify(error="Resource already exists"), 409
         if isinstance(error, HTTPException):
             return jsonify(error=error.description), error.code or 500
         if isinstance(error, ValidationError):

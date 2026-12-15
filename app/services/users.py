@@ -2,7 +2,7 @@ import statistics
 from typing import cast
 
 from sqlalchemy import select
-from werkzeug.exceptions import Conflict, NotFound
+from werkzeug.exceptions import NotFound
 
 from app.models import Attempt, Quiz, User, db
 from app.schemas import UserCreate
@@ -10,8 +10,6 @@ from app.scoring import percentage
 
 
 def create_user(data: UserCreate) -> dict[str, object]:
-    if db.session.scalar(select(User).where(User.email == data.email)) is not None:
-        raise Conflict("Email already exists")
     user = User(**data.model_dump())
     db.session.add(user)
     db.session.commit()

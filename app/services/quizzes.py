@@ -1,5 +1,5 @@
 from sqlalchemy import select
-from werkzeug.exceptions import Conflict, NotFound
+from werkzeug.exceptions import NotFound
 
 from app.models import Option, Question, Quiz, db
 from app.schemas import QuizCreate
@@ -40,8 +40,6 @@ def get_quiz(quiz_id: int) -> dict[str, object]:
 
 
 def create_quiz(data: QuizCreate) -> dict[str, object]:
-    if db.session.scalar(select(Quiz).where(Quiz.title == data.title)) is not None:
-        raise Conflict("Quiz title already exists")
     quiz = Quiz(title=data.title, description=data.description)
     for position, question_data in enumerate(data.questions, start=1):
         question = Question(text=question_data.text, position=position)
