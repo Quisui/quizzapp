@@ -1,12 +1,14 @@
 from datetime import UTC, datetime
 
+from flask import current_app
 from sqlalchemy import update
 from sqlalchemy.engine import CursorResult
 from werkzeug.exceptions import BadRequest, Conflict, NotFound
 
 from app import scoring
-from app.models import Answer, Attempt, Option, Quiz, User, db
+from app.models import Answer, Attempt, Notification, Option, Quiz, User, db
 from app.schemas import AttemptCreate, SubmitAnswers
+from app.services import notifications
 
 
 def start_attempt(data: AttemptCreate) -> dict[str, object]:
@@ -61,24 +63,7 @@ def submit_attempt(attempt_id: int, data: SubmitAnswers) -> dict[str, object]:
             raise BadRequest("Option is not in its question")
         selected[answer.question_id] = option
 
-    results: list[dict[str, object]] = []
-    correct = 0
-    for question in quiz.questions:
-        correct_option = next(
-            option for option in question.options if option.is_correct
-        )
-        selected_option = selected.get(question.id)
-        is_correct = selected_option is not None and selected_option.is_correct
-        correct += int(is_correct)
-        results.append(
-            {
-                "question_id": question.id,
-                "selected_option_id": selected_option.id if selected_option else None,
-                "correct_option_id": correct_option.id,
-                "is_correct": is_correct,
-                "explanation": (selected_option or correct_option).explanation,
-            }
-        )
+    correct = sum(option.is_correct for option in selected.values())
     attempt.answers = [
         Answer(question_id=question_id, option_id=option.id)
         for question_id, option in selected.items()
@@ -87,18 +72,77 @@ def submit_attempt(attempt_id: int, data: SubmitAnswers) -> dict[str, object]:
     attempt.correct_count = correct
     attempt.total_questions = total
     attempt.score = scoring.score(correct, total)
-    percentage = scoring.percentage(correct, total)
-    completed_at = datetime.now(UTC)
-    attempt.completed_at = completed_at
+    # SQLite reloads datetimes without tzinfo; persist UTC without an offset everywhere.
+    attempt.completed_at = datetime.now(UTC).replace(tzinfo=None)
+    notification = Notification(status="pending")
+    attempt.notification = notification
     db.session.commit()
+    payload = get_attempt(attempt.id)
+    notifications.dispatch(
+        current_app._get_current_object(),  # type: ignore[attr-defined]
+        notification.id,
+    )
+    return payload
+
+
+def _results_payload(attempt: Attempt) -> dict[str, object]:
+    quiz = db.session.get(Quiz, attempt.quiz_id)
+    assert quiz is not None
+    selected = {answer.question_id: answer.option_id for answer in attempt.answers}
+    results: list[dict[str, object]] = []
+    for question in quiz.questions:
+        correct_option = next(
+            option for option in question.options if option.is_correct
+        )
+        selected_option = (
+            db.session.get(Option, selected[question.id])
+            if question.id in selected
+            else None
+        )
+        results.append(
+            {
+                "question_id": question.id,
+                "selected_option_id": selected_option.id if selected_option else None,
+                "correct_option_id": correct_option.id,
+                "is_correct": selected_option is not None
+                and selected_option.is_correct,
+                "explanation": (selected_option or correct_option).explanation,
+            }
+        )
+    assert attempt.correct_count is not None and attempt.total_questions is not None
+    percentage = scoring.percentage(attempt.correct_count, attempt.total_questions)
     return {
-        "id": attempt.id,
-        "status": attempt.status,
-        "correct": correct,
-        "total": total,
+        "correct": attempt.correct_count,
+        "total": attempt.total_questions,
         "score": attempt.score,
         "percentage": percentage,
         "message": scoring.feedback_message(percentage),
-        "completed_at": completed_at.isoformat(),
         "results": results,
     }
+
+
+def get_attempt(attempt_id: int) -> dict[str, object]:
+    attempt = db.session.get(Attempt, attempt_id)
+    if attempt is None:
+        raise NotFound("Attempt not found")
+    notification = attempt.notification
+    payload: dict[str, object] = {
+        "id": attempt.id,
+        "user_id": attempt.user_id,
+        "quiz_id": attempt.quiz_id,
+        "status": attempt.status,
+        "started_at": attempt.started_at.isoformat(),
+        "completed_at": attempt.completed_at.isoformat()
+        if attempt.completed_at
+        else None,
+        "notification": {
+            "status": notification.status,
+            "retries": notification.retries,
+            "error": notification.error,
+        }
+        if notification
+        else None,
+    }
+    if attempt.status == "completed":
+        payload.update(_results_payload(attempt))
+    return payload
