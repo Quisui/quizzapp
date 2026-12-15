@@ -13,12 +13,19 @@ Build a Flask REST API where users take quizzes on AI development concepts, trac
 | D1 | Default: database | SQLite. The app uses `instance/quizapp.db`; each test uses its own file under `tmp_path`. | An in-memory SQLite DB is not shared with the email worker thread. |
 | D2 | Default: schema creation | `db.create_all()` on startup. No Alembic. | Greenfield project, and "no extra abstractions". The Flask review lens asks for migrations; this is the trade-off. |
 | D3 | Default: "max 3 retries" | At most 3 send attempts in total, with no sleep between them. After the 3rd failure: `status=failed`, the last error is stored and `retries=3`. | Bounded, and keeps sleeps out of tests. |
-| D4 | Default: feedback message bands | ≥ 80 % "Excellent", 50–79 % "Good effort", < 50 % "Keep practicing". Pure function in `app/scoring.py`. | The request gives no bands. |
+| D4 | Default: feedback message bands | ≥ 80 % "Excellent work!", ≥ 50 % "Good effort, review the explanations.", below that "Keep practicing, review the explanations and try again.". Pure function `feedback_message` in `app/scoring.py`. | The request gives no bands. |
 | D5 | Default: question type | Single choice. Each question has exactly 1 correct option and ≥ 2 options, validated on create. | Simplest model that matches "Options (is_correct)". |
 | D6 | Default: email service injection | `app.extensions["email_service"]` holds `MockEmailService`. With `EMAIL_FAIL=1` its `send` raises. Tests inject their own fake via `create_app(test_config)`. | One injection point and no interface class. |
-| D7 | Default: waiting for the worker in tests | The submit service returns the `Future`; tests call `.result()` on it. No sleeps. | Deterministic. |
+| D7 | Default: waiting for the worker in tests | Tests call `app.extensions["executor"].shutdown(wait=True)` before asserting on the notification. No sleeps. | Deterministic, and the HTTP response does not need to expose the `Future`. |
 | D8 | AC order | The run order is 6, 1, 2, 5, 3, 4, 7, 8. The second "5" in the request was read as a typo. | AC-5 only needs to be built once. |
-| D9 | Stats | `GET /users/<id>/stats` returns `total_attempts` and `average_score`, counting completed attempts only. Average is `null` when there are none. | An in-progress attempt has no score. |
+| D9 | Stats | `GET /users/<id>/stats` returns `total_attempts` and `average_score`, counting completed attempts only. `average_score` is the mean of the per-attempt percentages, rounded to 2 decimals, and `null` when there are none. | An in-progress attempt has no score. |
+| D10 | Percentage | `percentage(correct, total) = round(correct / total * 100, 2)`; `score` stays the 0..1 fraction. | Quizzes created through the API can have 3 questions (66.67 %), and integer rounding turned 62.5 into 62. |
+| D11 | Option position | Seed data rotates the correct option's position per question; options are ordered by `Option.id`. | Hiding `is_correct` is useless if the right answer is always first. |
+| D12 | Explanation per result | The chosen option's explanation; for an unanswered question, the correct option's. Shown only after submit. | Every option carries its own explanation, so a wrong pick explains why it is wrong. |
+| D13 | Double submit | A conditional `UPDATE attempt SET status='completed' WHERE id=? AND status='in_progress'`; 0 rows updated means 409. A rejected (400) submit rolls back, so the attempt can still be submitted. | A status check alone lets two concurrent submits both succeed. |
+| D14 | Notification per attempt | 0..1, created at submit. An in-progress attempt has none. | The email needs the score and `completed_at`; a notification created earlier would be requeued before the attempt is finished. |
+| D15 | Models base | Models subclass a `DeclarativeBase` passed as `SQLAlchemy(model_class=Base)`, not `db.Model`. | `db.Model` fails strict mypy (`Class cannot subclass "Model" (has type "Any")`). |
+| D16 | Email validation | Pydantic `EmailStr` (`email-validator`), lowercased in full; duplicate email returns 409. | `EmailStr` only lowercases the domain. |
 
 ## ER diagram
 
@@ -135,4 +142,5 @@ Auth, pagination, migrations, a real email provider, frontend, deployment.
 - Codex implements each AC from a short brief, using `.venv/bin/*` (no `uv`).
 - Claude reviews each diff, runs `make check` and pauses for the user's review.
 - A fresh, read-only Claude subagent runs the final audit, with the Flask review lens merged in. Codex does not audit.
-- Nothing is committed or pushed.
+- One branch and pull request per AC (AC-6, AC-1, AC-2 and AC-5 shipped together in PR #1). Merging into `master` needs the user's permission each time.
+- The ER diagram above matches `app/models.py`. The README has the submit and email sequence diagram.
