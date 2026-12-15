@@ -243,3 +243,44 @@ def test_second_submit_conflict(
             db.select(Answer).where(Answer.attempt_id == attempt_id)
         ).all()
         assert len(answers) == 5
+
+
+def test_submit_after_rejected_submit(
+    app: Flask,
+    client: FlaskClient,
+    attempt_id: int,
+    quizzes: list[QuizData],
+) -> None:
+    questions = quizzes[0].questions
+    correct_answers = [
+        {"question_id": question.id, "option_id": question.correct_id}
+        for question in questions
+    ]
+    rejected_answers = [dict(answer) for answer in correct_answers]
+    rejected_answers[0]["option_id"] = questions[1].correct_id
+
+    rejected_response = client.post(
+        f"/attempts/{attempt_id}/submit", json={"answers": rejected_answers}
+    )
+    assert rejected_response.status_code == 400
+
+    with app.app_context():
+        attempt = db.session.get(Attempt, attempt_id)
+        assert attempt is not None
+        assert attempt.status == "in_progress"
+        answers = db.session.scalars(
+            db.select(Answer).where(Answer.attempt_id == attempt_id)
+        ).all()
+        assert len(answers) == 0
+
+    accepted_response = client.post(
+        f"/attempts/{attempt_id}/submit", json={"answers": correct_answers}
+    )
+    assert accepted_response.status_code == 200
+    body = cast(dict[str, object], accepted_response.get_json())
+    assert body["correct"] == 5
+
+    repeat_response = client.post(
+        f"/attempts/{attempt_id}/submit", json={"answers": correct_answers}
+    )
+    assert repeat_response.status_code == 409
